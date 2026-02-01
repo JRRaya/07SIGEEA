@@ -30,7 +30,7 @@ gc(full = TRUE)
 
 # 1.2. Cargamos las librerías a emplear
 # 1.2.1. En R
-pacman::p_load(sf, terra, stringr, dplyr, tidyr, tidyverse, trend, here, ggplot2, ggridges, viridis, patchwork, tidyterra, mapview, stars, whitebox, reticulate, rgbif, vegan, betapart, adespatial, iNEXT, SpadeR, lidR, lidRmetrics, rstac)
+pacman::p_load(sf, terra, stringr, dplyr, tidyr, tidyverse, trend, here, ggplot2, ggridges, viridis, patchwork, tidyterra, mapview, stars, whitebox, reticulate, rgbif, vegan, betapart, adespatial, iNEXT, SpadeR, lidR, lidRmetrics)
 # devtools::install_github("ptompalski/lidRmetrics")
 
 # 1.2.2. Asegurar disponibilidad del gestor de paquetes `BioConductor`, así como la librería `EBImage`
@@ -63,67 +63,79 @@ options(gbif_email = "a02racaj@uco.es")
 %%| label: flujo-trabajo
 
 flowchart LR
-    1(Rediam) --> 5[/Histórico incendios <br> EPSG:3042/] --> 6[Extracción AOI <br> Incendio de los Guájares<br> 08/09/2022] --> 7[/AOI <br> EPSG:3042/] --> 11[Reproyección] --> 12[/AOI <br> EPSG:4326/] --> 14[/AOI_wkt <br> EPSG:4326/]
-    11[Reproyección] --> 13[/AOI <br> EPSG:25830/]
+    1(Rediam) --> 5[/Histórico incendios <br> EPSG:3042/] --> 6[Extracción aoi <br> Incendio de los Guájares<br> 08/09/2022] --> 7[/aoi <br> EPSG:3042/] --> 11[Reproyección] --> 12[/aoi <br> EPSG:4326/] --> 14[/aoi_wkt <br> EPSG:4326/]
+    11[Reproyección] --> 13[/aoi <br> EPSG:25830/]
     1(Rediam) --> 8[/Mapa de vegetación <br> EPSG:25830/]
-    3(Sentinel-2) --> 9[/Mapa de severidad <br> EPSG:/]
+    3(Sentinel-2) --> 9[/Escenas pre-incendio <br> EPSG:32630/] 
+    9[/Escenas pre-incendio <br> EPSG:32630/] --> 16[/Banda 8 -NIR- pre-incendio <br> EPSG:32630/] --> 25[/Banda 8 -NIR- pre-incendio corregida <br> EPSG:25830/] --> 20[/NBR pre-incendio <br> EPSG:32630/]
+    9[/Escenas pre-incendio <br> EPSG:32630/] --> 17[/Banda 12 -SWIR- pre-incendio <br> EPSG:32630/] --> 26[/Banda 12 -SWIR- pre-incendio corregida <br> EPSG:25830/] --> 20[/NBR pre-incendio <br> EPSG:32630/]
+    3(Sentinel-2) --> 15[/Escenas post-incendio <br> EPSG:32630/] 
+    15[/Escenas post-incendio <br> EPSG:32630/] --> 18[/Banda 8 -NIR- post-incendio <br> EPSG:32630/] --> 23[/Banda 8 -NIR- post-incendio corregida <br> EPSG:25830/] --> 21[/NBR post-incendio <br> EPSG:32630/]
+    15[/Escenas post-incendio <br> EPSG:32630/] --> 19[/Banda 12 -SWIR- post-incendio <br> EPSG:25830/] --> 24[/Banda 12 -SWIR- post-incendio corregida <br> EPSG:25830/] --> 21[/NBR post-incendio <br> EPSG:25830/]
+    20[/NBR pre-incendio <br> EPSG:25830/] --> 22[/dNBR <br> EPSG:25830/]
+    21[/NBR post-incendio <br> EPSG:25830/] --> 22[/dNBR <br> EPSG:25830/]
     4(GBIF) --> 10[/Datos de presencia <br> EPSG:4326/]
+    27(IGN) --> 28[/Datos LiDAR 2º vuelo <br> EPSG:25830/]
+    28[/Datos LiDAR 2º vuelo <br> EPSG:25830/] --> 29[/MDE <br> EPSG:25830/]
+    28[/Datos LiDAR 2º vuelo <br> EPSG:25830/] --> 30[/Teselas normalizadas <br> EPSG:25830/]
+    30[/Teselas normalizadas <br> EPSG:25830/] --> 31[/MDS <br> EPSG:25830/]
+    30[/Teselas normalizadas <br> EPSG:25830/] --> 32[/Segmentación individual de copas <br> EPSG:25830/]
 ```
 
 ## Variables segmentadoras
 
-### AOI
+### aoi
 
-Nuestro *Área de Interés* (AOI) consiste en el incendio acontecido en 2022 en el término municipal de *Los Guájares*, en la provincia de *Granada*. Más concretamente, este incendio abarcó los términos municipales de *Albuñuelas*, *El Valle*, *El Pinar*, *Vélez de Benaudalla* y *Los Guájares*. En este incendio, la llamas dejarón tras de sí más de 5500 hectáreas arrasadas.
+Nuestro *Área de Interés* (aoi) consiste en el incendio acontecido en 2022 en el término municipal de *Los Guájares*, en la provincia de *Granada*. Más concretamente, este incendio abarcó los términos municipales de *Albuñuelas*, *El Valle*, *El Pinar*, *Vélez de Benaudalla* y *Los Guájares*. En este incendio, la llamas dejarón tras de sí más de 5500 hectáreas arrasadas.
 
-La capa vectorial del *histórico de incendios* puede obtenerse en el portal de descargas de la [Rediam](https://www.juntadeandalucia.es/medioambiente/portal/acceso-rediam) (*Red de Información Ambiental de Andalucía*). Una vez cargada la capa vectorial, debemos de seleccionar el polígono, el cuál constituye nuestro AOI (*Area of Interest*).
+La capa vectorial del *histórico de incendios* puede obtenerse en el portal de descargas de la [Rediam](https://www.juntadeandalucia.es/medioambiente/portal/acceso-rediam) (*Red de Información Ambiental de Andalucía*). Una vez cargada la capa vectorial, debemos de seleccionar el polígono, el cuál constituye nuestro aoi (*Area of Interest*).
 
-Es necesario practicar una reproyección de esta capa (la que contiene el polígono del incendio que nos incumbe) al CRS EPSG:4326. Este paso es requerido pues, para poder descargar desde el [IGN](https://www.ign.es/web/ign/portal) (*Instituro Geográfico Nacional*) tan solo la información correspondiente a nuestro AOI (y no una tesela/s de mayor extensión), necesita que el polígono suministrado se encuentre en este CRS.
+Es necesario practicar una reproyección de esta capa (la que contiene el polígono del incendio que nos incumbe) al CRS EPSG:4326. Este paso es requerido pues, para poder descargar desde el [IGN](https://www.ign.es/web/ign/portal) (*Instituro Geográfico Nacional*) tan solo la información correspondiente a nuestro aoi (y no una tesela/s de mayor extensión), necesita que el polígono suministrado se encuentre en este CRS.
 
 Esta afirmación también es aplicable para la descarga de datos de [GBIF](https://www.gbif.org/es/) (*Global Biodiversity Information Facility*, o *Infraestructura Mundial de Información sobre Biodiversidad* en castellano). Esta es una "iniciativa internacional que diseña, implementa, coordina y fomenta la recopilación, vinculación, normalización, digitalización y divulgación de datos sobre la biodiversidad mundial"
 
 También es necesario reproyectar la capa de nuestro área de interés al CRS EPSG:25830. Además de hacer que coincida espacialmente con la capa vetorial de vegetación, y de este modo poder realizar operaciones espaciales con ellas, este CRS es necesario (o cualquiera que emplee coordenadas métricas) para poder calcular variables como la pendiente, pues este cálculo (a partir del MDE) requiere que las coordenadas sean métricas y no angulares. De otro modo, el cálculo de esta variable sería erróneo.
 
 ```{r}
-#| label: AOI
+#| label: aoi
 #| message: false
 #| warning: false
 #| error: false
 
-# 2. Área de Interés (AOI)
+# 2. Área de Interés (aoi)
 # 2.1. Carga de la capa de incendios ya filtrada
-AOI <- read_sf(
+aoi <- read_sf(
   here::here("data/incendios/incendios_historicos.gpkg"), 
   layer = "incendios_historico_2025_06"
   )[2703,] # Seleccionamos la fila #2703, correpondiente al incendio de Los Guájares
 
 # 2.2. Comprobación visual
-mapview(AOI)
+mapview(aoi)
 
 # 2.3. Reproyección
 # 2.3.1. Reproyección al CRS EPSG:25830
-if(sf::st_crs(AOI) != sf::st_crs("EPSG:25830")) { 
+if(sf::st_crs(aoi) != sf::st_crs("EPSG:25830")) { 
   message("CRS distinto de EPSG:25830; reproyectando a EPSG:25830")
-  AOI <- sf::st_transform(AOI, "EPSG:25830")
+  aoi <- sf::st_transform(aoi, "EPSG:25830")
 }
 
 # 2.3.2. Reproyección al CRS EPSG:4326
-if(sf::st_crs(AOI) != sf::st_crs("EPSG:4326")) { 
+if(sf::st_crs(aoi) != sf::st_crs("EPSG:4326")) { 
   message("CRS distinto de EPSG:4326; reproyectando a EPSG:4326")
-  AOI_4326 <- sf::st_transform(AOI, "EPSG:4326")
+  aoi_4326 <- sf::st_transform(aoi, "EPSG:4326")
 }
 
 # 2.4. Guardado de las capas
 st_write(
-  AOI, 
-  here::here("data/incendios/AOI.shp"), 
+  aoi, 
+  here::here("data/incendios/aoi.shp"), 
   quiet = TRUE,
   delete_dsn = TRUE
 )
 
 st_write(
-  AOI_4326, 
-  here::here("data/incendios/AOI_4326.shp"), 
+  aoi_4326, 
+  here::here("data/incendios/aoi_4326.shp"), 
   quiet = TRUE,
   delete_dsn = TRUE
 )
@@ -131,7 +143,217 @@ st_write(
 
 La fecha de inicio del incendio es el 08/09/2022 (). Por tanto, para poder calcular la severidad del incendio, habrá que recurrir al primer día (es decir, la escena correspondiente a dicha fecha) anterior al incendio que no presente una nubosidad tal que impida el correcto cálculo de los índices que emplearemos para evaluar su severidad.
 
-### Mapa de severidad
+### Vías de comunicación
+
+Contando con un presupuesto ajustado, es lógico pensar en tratar de optimizar dichos de recursos priorizando las actuaciones que puedan tener un mayor impacto (positivo) en la salud y bienestar de las personas. 
+
+En el caso que nos atañe, un incendio en mitad del campo relativamente alejado de núclueos urbanos, las vías de comunicación (transporte) constituyen los principales medios de exposición directa (física) a los efectos adversos que estos eventos pueden tener en el mdeio natural. Con efectos adversos nos referímos a, por ejemplo, las pérdidas de suelo producidas por la falta de una vegetación que sujete adecuadamente el suelo. También podría entrar en consideración factores más subjetivos, como la belleza del paisaje, donde el sentido estético marcaría el rumbo de las actuaciones tomadas. Aunque, por lo general, se trata de buscar un equilibrio entre todos los recursos ecosistémicos que potencialmente podemos obtener del medio.
+
+Además de los servicios ecosistémicos, también es necesario tener en considaración el coste de las actuaciones, que aumenta exponencialmente con la distancia a las vías de comunicación.
+
+Por tanto, las distancia a vías de comunicación resulta una variable que facilmente podríamos considerar como relevante a la hora de dirirgir los esfuerzos y los métodos de restauración escogidos.
+
+```{r}
+#| label: roads
+#| message: false
+#| warning: false
+#| error: false
+
+# 2. Obtención de la capa vetorial de nuestra región de interés (ROI)
+# 2.1. Buffer de 10 metros de la capa de ailanto
+# 2.1.1. Practicamos el 'buffer'
+aoi_buffer <- aoi %>% 
+  st_buffer(dist = 2500) %>% 
+  st_union() %>%
+  st_as_sf()
+
+# 2.1.2. Guardamos para comprobación posterior en QGIS
+st_write(
+  aoi_buffer,
+  here("data/incendios/aoi_buffer.gpkg"),
+  quiet = TRUE,
+  delete_dsn = TRUE
+)
+
+# 2.2. Carga de la capa de la "red de carreteras de Andalucía"
+# 2.2.1. Carga y recorte al 'bounding box' de la capa de presencias
+carreteras <- st_read(
+  here("data/comunicaciones/comunicaciones.gpkg"),
+  layer = "T09_14_RedCarreteras" # Comprobar en QGIS
+) %>% 
+  st_filter(aoi_buffer, .predicate = st_intersects)
+
+# 2.2.2. Comprobación visual
+plot(carreteras$Shape)
+
+# 2.3. Guardado en disco
+st_write(
+  carreteras,
+  here("data/comunicaciones/carreteras.gpkg"),
+  quiet = TRUE,
+  delete_dsn = TRUE
+)
+
+# 2.4. Rasterizar capa vectorial de carreteras ('1' carretera y '0' no carretera)
+# 2.4.1. Rasterización
+carreteras_rast <- carreteras %>% 
+  rasterize(radiacion, field = 1)
+
+# 2.4.2. Guardado de la capa ráster de carreteras
+writeRaster(
+  carreteras_rast,
+  "data/comunicaciones/carreteras_rast.tif",
+  overwrite = TRUE
+)
+
+# 2.5. Calcular la Distancia Euclidiana
+# 2.5.1. Calcular para cada celda la distancia al píxel con valor 1 más cercano
+carreteras_distancia <- distance(carreteras_rast)
+
+# 2.5.2. Comprobación visual
+plot(carreteras_distancia)
+
+# 2.5.3. Guardado
+writeRaster(
+  carreteras_distancia,
+  "data/comunicaciones/carreteras_distancia.tif",
+  overwrite = TRUE
+)
+```
+
+### Variables orográficas
+
+#### Radiación
+
+```{r}
+#| label: radiacion
+
+# 12.1. Carga de la capa de radiación
+radiacion <- rast("data/radiacion/s00.tif")
+
+plot(radiacion)
+
+# 12.2. Asignación de CRS en caso de que aun no lo esté
+crs(radiacion) <- "EPSG:25830" # Esto se comprobó empleando QGIS
+
+# 12.3. Recorte a la extensión de nuestro aoi
+radiacion <- radiacion %>% 
+  crop(aoi) %>% 
+  mask(aoi)
+
+plot(radiacion)
+
+# 5. Guardamos el resultado
+writeRaster(
+  radiacion,
+  "data/radiacion/radiacion.tif",
+  overwrite = TRUE
+)
+
+# 6. Liberamos memoria
+rm(radiacion)
+gc()
+```
+
+#### Pendiente y Topographic Wetness Index (TWI)
+
+```{r}
+#| label: slope-twi
+#| message: false
+#| warning: false
+#| error: false
+
+# 11. Cálculo del TWI
+# 11.1. Cáculo del "MDE fisurado"
+wbt_breach_depressions_least_cost(
+  "data/mde/mde_idw.tif",
+  "data/mde/mde_idw_breached.tif",
+  dist = 30,
+  fill = TRUE
+)
+
+MDE_breached <- rast("data/mde/mde_idw_breached.tif")
+plot(MDE_breached)
+
+# 11.2. MDE "rellenado" (de depresiones por método de Wang and Liu (2006)) 
+wbt_fill_depressions_wang_and_liu(
+  "data/mde/mde_idw_breached.tif", 
+  "data/mde/mde_idw_filled.tif"
+)
+
+rm(MDE_breached)
+
+MDE_filled <- rast("data/mde/mde_idw_filled.tif")
+plot(MDE_filled)
+
+# 11.3. Cálculo de la pendiente 
+# 11.3.1. En grados
+wbt_slope(
+  dem = "data/mde/mde_idw_filled.tif", 
+  output = "data/mde/slope_idw.tif", 
+  units = "degrees"
+)
+
+slope <- rast("data/mde/slope_idw.tif")
+plot(slope)
+
+# 11.3.2. Conversión a porcentaje
+slope_pct <- tan(slope * pi / 180) * 100
+
+writeRaster(
+  slope_pct, 
+  "data/mde/slope_idw_pct.tif", 
+  overwrite = TRUE
+)
+
+# 11.4. Cálculo del Área de Contribución Específica (Specific Contributing Area, SCA)
+wbt_d8_flow_accumulation(
+  input = "data/mde/mde_idw_filled.tif", 
+  output = "data/mde/sca_idw.tif"
+)
+
+sca <- rast("data/mde/sca_idw.tif")
+plot(sca)
+
+# 11.5. Alineación explicita y guardado de las capas alineadas
+# 11.5.1. Alineación condicional
+if(!terra::compareGeom(sca, slope, res = TRUE, crs = FALSE, stopOnError = FALSE)) {
+  message("La extensión y/o resolución de los ráster no coincide; procediendo con el remuestreo")
+  sca <- terra::resample(sca, slope, method = "near")
+} else {
+  message("Tanto la extensión como la resolución coinciden; no es necesario remuestrear")
+}
+
+# 11.5.2. Guardado
+writeRaster(
+  sca,
+  "data/mde/sca_idw_alineado.tif",
+  overwrite = TRUE
+)
+
+# 11.5.3. Limpiamos memoria
+rm(sca, slope, MDE_filled)
+gc()
+
+# 11.6. Cáculo del Índice de Humedad Topográfica (Topographic Wetness Index, TWI)
+wbt_wetness_index(
+  sca = "data/mde/sca_idw_alineado.tif", 
+  slope = "data/mde/slope_idw.tif", 
+  output = "data/twi/twi.tif"
+)
+
+# 11.6. Guardado del resultado
+TWI <- rast("data/twi/twi.tif")
+plot(TWI)
+
+# 11.7. Liberamos memoria
+rm(TWI)
+gc(full = TRUE)
+```
+
+### Características del incendio
+
+#### Severidad del incendio
 
 ```{r}
 #| label: severidad-incendio
@@ -139,13 +361,12 @@ La fecha de inicio del incendio es el 08/09/2022 (). Por tanto, para poder calcu
 #| warning: false
 #| error: false
 
-# 1. Carga y filtrado de escenas
-# 1.1. Búsqueda y selección de escena pre-incendio
-# 1.1.1. Descarga y filtrado de las escenas
+# 3.1. Carga y filtrado de escenas
+# 3.1.1. Búsqueda y selección de escena pre-incendio
 escena_pre <- stac("https://planetarycomputer.microsoft.com/api/stac/v1") %>% # Conexión con catálofo STAC de MPC
   stac_search(
     collections = "sentinel-2-l2a",
-    intersects = AOI_4326,
+    intersects = aoi_4326,
     datetime = "2022-08-07/2022-09-07"
   ) %>%
   post_request() %>% # Enviar petición al servidor
@@ -165,12 +386,11 @@ escena_pre <- stac("https://planetarycomputer.microsoft.com/api/stac/v1") %>% # 
   .[[1]] %>% # Extraemos su único elemento
   items_sign(sign_planetary_computer()) # Obtenemos el objeto de clase 'doc_item'
 
-# 1.2. Búsqueda y selección de escena post-incendio
-# 1.2.1. Descarga y filtrado de las escenas
+# 3.1.2. Búsqueda y selección de escena post-incendio
 escena_post <- stac("https://planetarycomputer.microsoft.com/api/stac/v1") %>% # Conexión con catálofo STAC de MPC
   stac_search(
     collections = "sentinel-2-l2a",
-    intersects = AOI_4326,
+    intersects = aoi_4326,
     datetime = "2022-09-08/2022-10-08"
   ) %>%
   post_request() %>% 
@@ -190,7 +410,7 @@ escena_post <- stac("https://planetarycomputer.microsoft.com/api/stac/v1") %>% #
   .[[1]] %>% 
   items_sign(sign_planetary_computer())
 
-# 1.3. Carga y guardado de las bandas de interés (B08 -NIR- y B12 -SWIR22-)
+# 3.1.3. Carga y guardado de las bandas de interés (B08 -NIR- y B12 -SWIR22-)
 bandas <- list(
   b08_pre = rast(escena_pre$assets$B08$href),
   b12_pre = rast(escena_pre$assets$B12$href),
@@ -198,27 +418,28 @@ bandas <- list(
   b12_post = rast(escena_post$assets$B12$href)
 )
 
-# 1.5. Liberamos memoria
+# 3.1.5. Liberamos memoria
 rm(escena_pre, escena_post)
+gc(full = TRUE)
 
-# 2. Preprocesamiento de las imágenes
-# 2.1. Máscara de recorte
-AOI_terra <- vect(AOI) %>% 
+# 3.2. Preprocesamiento de las imágenes
+# 3.2.1. Máscara de recorte
+aoi_terra <- vect(aoi) %>% 
   project("EPSG:32630")
 
-# 2.2. Template para el resto de capas
+# 3.2.2. Template para el resto de capas
 template <- bandas$b08_pre %>% 
-  crop(AOI_terra) %>% 
+  crop(aoi_terra) %>% 
   project("EPSG:25830", res = 10, method = "lanczos") %>% 
-  mask(AOI)
+  mask(aoi)
 
 bandas_procesadas <- lapply(
   bandas,
   function(x) {
     x <- x %>%
-      crop(AOI_terra) %>% 
+      crop(aoi_terra) %>% 
       project(template, method = "lanczos") %>% 
-      mask(AOI)
+      mask(aoi)
 
     x <- (x -1000) / 10000 # Devolver la escena corregida: (DN - OFFSET) / SCALE
 
@@ -226,42 +447,97 @@ bandas_procesadas <- lapply(
   }
 )
 
-# 3. Cálculos de los índices
-# 3.1. Definimos la función de cálculo de índices de vegetación
+# 3.3. Cálculos de los índices
+# 3.3.1. Definimos la función de cálculo de índices de vegetación
 vi <- function(i, j) {
   vi <- (i - j)/(i + j)
 }
 
-# 3.2. Cálculo del 'NBR' [NBR = (NIR - SWIR2)/(NIR + SWIR2)]
+# 3.3.2. Cálculo del 'NBR' [NBR = (NIR - SWIR2)/(NIR + SWIR2)]
 nbr_pre <- vi(bandas_procesadas$b08_pre, bandas_procesadas$b12_pre)
 nbr_post <- vi(bandas_procesadas$b08_post, bandas_procesadas$b12_post)
 
-# 3.3. dNBR
-dnbr <- (nbr_pre - nbr_post) %>% 
-  classify(
-    matrix(
-      c(
-        -Inf, -0.500, 1, # Severidad alta
-        -0.500, -0.250, 2, # Severidad moderada
-        -0.250, -0.100, 3, # Severidad baja
-        -0.100, 0.100, 4, # No quemado
-        0.100, 0.270, 5, # Bajo rebrote posterior al fuego
-        0.270, 0.66, 6, # Alto rebrote posterior al fuego
-        0.66, Inf, 7 # Muy alto rebrote posterior al fuego
-      ),
-      ncol = 3, byrow = TRUE
-    )
-  )
+# 3.3.3. dNBR
+# 3.3.3.1. Cálculo de 'dNBR'
+dnbr <- (nbr_pre - nbr_post) 
 
+# 3.3.3.3. Renombrar capa
 names(dnbr) <- "dNBR"
 
-# 3.4. Comprobación visual
-mapview(dnbr, maxpixels = 1058913)
+# 3.3.4. Comprobación visual
+plot(dnbr)
 
-# 4. Guardado y limpieza de memoria
+# 3.4. Guardado y limpieza de memoria
+# 3.4.1. Guardado de las capas
 writeRaster(nbr_pre, "data/incendios/nbr_pre.tif", overwrite = TRUE)
 writeRaster(nbr_post, "data/incendios/nbr_post.tif", overwrite = TRUE)
 writeRaster(dnbr, "data/incendios/dnbr.tif", overwrite = TRUE)
+
+# 3.4.2. Limpieza de memoria
+rm(nbr_post, nbr_pre, dnbr)
+gc(full = TRUE)
+```
+
+#### Intensidad del incendio
+
+La intensidad del incendio es una variable clave, especialmente si tenemos en cuenta la vegetación existente antes del incendio. Antes del incendio, casi con toda seguridad en el suelo se existía un determinado pool genético de semillas generadas por la vegetación allí asentada, o transportadas por distintos agentes.
+
+ Para ciertas especies, especialmente en el caso de ecosistemas mediterráneos. En ellos, la especies que han evolucionado adaptándose a las condiciones que en estos imperan, han desarrollado mecanismos para convivir con estos eventos. Algunas de ellas requieren de estos eventos para su germinación. Aún así, estas mismas especies poseen un límite de temperatura a partir de la cual sus semillas se vuelven inviables (esterilización). 
+ 
+ A este hecho podemos añadirle los cambios en la en la comunidad microbiana del suelo del suelo, fundamental para el ciclado de nutrientes y la resiliencia del ecosistema frente a futuras perturbaciones. 
+ 
+ Por tanto, resulta lógico umbralizar esta varibale, de modo que a partir de cierta temperatura, sea más urgente la restaurcaión en dichas zonas, pues la vegetación presente antes del incendio encontrará mayor dificultad de reasentamiento, pues estas dependerán de áreas externas a las incendiadas para su regeneración.
+
+ La temperatura máxima que ha alcanzado un incendio, es decir, su intensidad, puede medirse mediante el empleo de teledetección. Comcretamente, se puede emplear, principalmente, el VIIRS ([*Visible Infrared Imaging Radiometer Suite*](https://ncc.nesdis.noaa.gov/VIIRS/)) del NOAA ([*National Oceanic and Atmospheric Administration*](https://www.noaa.gov/)), que por su cadencia permite obtener un valor más fiable de intensidad máxima para un área concreta.
+
+ Los datos se pueden obtener del programa FIRMS ([*Fire Information for Resource Management System*](https://firms.modaps.eosdis.nasa.gov/)). Para ello, empleamos el siguiente código en GEE ([*Google Earth Engine*](https://earthengine.google.com/)). Este se encarga de distribuir, entre otros conjuntos de datos, el índice de intensidad del incendio *Potencia Radiativa del Fuego* (FRP, Fire Radiative Power)
+
+```{{javascript}}
+// Cáculo FRP
+// 1. Definición de parámetros
+var geometry = ee.FeatureCollection('projects/ee-my-jraul/assets/andalucia');
+Map.centerObject(geometry); 
+
+var fecha_inicio = '2022-09-08'; // Fecha inicio del incendio
+var fecha_fin    = '2022-09-12'; // Fecha en que se extinguió totalmente
+
+// 2. Carga de datos FIRMS (VIIRS S-NPP)
+// Usamos la banda 'T21' (Temperatura de brillo) o datos vectoriales si están disponibles.
+// La colección 'FIRMS' en GEE contiene datos de MODIS y VIIRS.
+var firms = ee.ImageCollection('FIRMS')
+  .filterDate(fecha_inicio, fecha_fin)
+  .filterBounds(geometry);
+
+// 3. Cálculo FRP
+// Alternativa más precisa: Usar colección VNP14IMG (VIIRS 375m Active Fire)
+// Esta colección contiene explícitamente la banda 'FRP'.
+var viirs = ee.ImageCollection("NOAA/VIIRS/001/VNP14A1")
+  .filterDate(fecha_inicio, fecha_fin)
+  .filterBounds(geometry)
+  .select('MaxFRP'); // Seleccionamos la banda de Potencia Radiativa Máxima
+
+// Reducimos la colección temporal para quedarnos con el valor máximo que ocurrió en cada píxel durante todo el incendio.
+var max_intensity = viirs.max().clip(geometry);
+
+// 4. Comrobación visual
+var vis_params = {
+  min: 0,
+  max: 1000, 
+  palette: ['yellow', 'orange', 'red', 'purple'] // Amarillo=Bajo, Púrpura=Extremo
+};
+
+Map.centerObject(geometry, 8);
+Map.addLayer(max_intensity, vis_params, 'Intensidad Pico (FRP MW)');
+
+// 5. Exportación
+Export.image.toDrive({
+  image: max_intensity,
+  description: 'Intensidad_Max_FRP',
+  scale: 375, // Resolución nativa de VIIRS
+  region: geometry,
+  fileFormat: 'GeoTIFF',
+  maxPixels: 1e9
+});
 ```
 
 ### LiDAR
@@ -270,7 +546,7 @@ writeRaster(dnbr, "data/incendios/dnbr.tif", overwrite = TRUE)
 
 Para calcular el *Modelo Digital de Elevaciones* (*MDE*), y sus variables topológicas derivadas (que se calculan de este), vamos a emplear los datos *LiDAR* (*Light Detection and Ranging*) que se encuentran puestos a disposición del público general gracias al IGN. Concretamente, estos datos pueden obtenerse en su [*Centro de Descargas*](https://centrodedescargas.cnig.es/CentroDescargas/home).
 
-Para el procesamiento y manejo de estos datos LiDAR emplearemos el paquete `lidR` [@roussel2025]. En el libro dedicado a la librería [@roussel], redactado por el mismo creador de esta, viene especificado como calcular las métricas que emplearemos en nuestro análisis.
+Para el procesamiento y manejo de estos datos LiDAR emplearemos el paquete `lidR` [@roussel2025]. En el libro dedicado a la librería [@roussel], redactado por el mismo creador que esta, viene especificado como calcular las métricas que emplearemos en nuestro análisis.
 
 Para empezar, tendremos que obtener una *clasificación de suelo*, que consiste, como su porpio nombre indica, en clasificar los puntos de la nube que corresponden a *suelo* y a *no suelo*. Este es un paso previo a la generación del MDE.
 
@@ -359,20 +635,21 @@ for(nombre in names(algoritmos_mde)) {
   opt_select(teselas) <- "xyz" # Selección de las variables espaciales
 
   # Cálculo del MDE
-  lidR::rasterize_canopy(
-      teselas,
-      res = 1,
-      algorithm = algoritmos_mde[[nombre]]
-    )
+  lidR::rasterize_terrain(
+    teselas,
+    res = 1,
+    algorithm = algoritmos_mde[[nombre]],
+    overwrite = TRUE
+  )
 
   # Comprobación visual
   mde <- terra::rast(paste0("data/mde/mde_", nombre, ".tif"))
   plot(mde)
 
-  # Recorte a la extensión del AOI
+  # Recorte a la extensión del aoi
   mde_rec <- mde %>% 
-    terra::crop(AOI) %>% 
-    terra::mask(AOI)
+    terra::crop(aoi) %>% 
+    terra::mask(aoi)
 
   plot(mde_rec)
 
@@ -428,13 +705,13 @@ Existen principalmente tres métodos para poder obtener el MDS(n):
 
     Para evitar este problema, es común recurrir a un suavizado del CHM en una fase de postprocesamiento.
 
-    De nuevo, se puede recurrir a la función ya mencionada para calcular el CHM: `chm <- rasterize_canopy(ctg, res = 0.5, algorithm = dsmtin())`. Este método, al igual que el anterior, puede presentar resultados poco coherentes cuando faltan muchos puntos de la nube (como por ejemplo en terrenos que presentan muchas oquedades o masas de agua). En este caso, la solución pasa por configurar el parámetro `max_edge`, que define el número máximo de bordes de un triángulo permitos en una [*triangulación de Delaunay*](https://es.wikipedia.org/wiki/Triangulaci%C3%B3n_de_Delaunay). Por defecto, el valor establecido es `0`, lo que significa que ningún triángulo es eliminado. Por otro lado, con un valor de (por ejemplo) `8` (`chm <- rasterize_canopy(ctg, res = 0.5, algorithm = dsmtin(max_edge = 8))`), los triángulos que contengan bordes con una longitud mayor a 8 serán eliminados (no serán tenidos en cuenta) de la triangulación.
+    De nuevo, se puede recurrir a la función ya mencionada para calcular el CHM: `chm <- rasterize_canopy(ctg, res = 0.5, algorithm = dsmtin())`. Este método, al igual que el anterior, puede presentar resultados poco coherentes cuando faltan muchos puntos de la nube (como por ejemplo en terrenos que presentan muchas oquedades o masas de agua). En este caso, la solución pasa por configurar el parámetro `max_edge`, que define el número máximo de bordes de un triángulo permitos en una *triangulación de Delaunay*. Por defecto, el valor establecido es `0`, lo que significa que ningún triángulo es eliminado. Por otro lado, con un valor de (por ejemplo) `8` (`chm <- rasterize_canopy(ctg, res = 0.5, algorithm = dsmtin(max_edge = 8))`), los triángulos que contengan bordes con una longitud mayor a 8 serán eliminados (no serán tenidos en cuenta) de la triangulación.
 
 -   **Algoritmo sin huecos (*pit-free algortihm*)**: Este es el algoritmo más avanzado (de los que veremos), y evita la generación de huecos (píxeles sin valor de la variable) durante su cálculo, al contrario que los anteriores métodos (los cuáles requerían un "postprocesamiento" para poder solventar este problema).
 
     El primer paso consiste en la generación de una serie de *MDSs parciales* a partir de los distintos retornos de cada una de las huellas (puntos geográficos) de las pasadas del sensor. Es decir, para una serie de alturas especificadas, cuya elección depende, en principio, del criterio experto (que conoce la zona de estudio y la vegetación de esta), se genera un MDS para cada uno de dichos intervalos (en nuestro caso, emplearemos los definidos por @khosravipour2014 en su artículo).
 
-    El segundo paso es combinar todos los CHMs, extrayendo el valor más alto de todos los CHMs calculados para la posición *x* e *y* de ráster resultante [@khosravipour2014].
+    El segundo paso es combinar todos los CHMs, extrayendo el valor más alto de todos los CHMs calculados para la posición *x* e *y* del ráster resultante [@khosravipour2014].
 
 ```{r}
 #| label: mds
@@ -443,8 +720,7 @@ Existen principalmente tres métodos para poder obtener el MDS(n):
 #| error: false
 #| eval: false
 
-# 1. Normalización del terreno
-# 1.2. Aplicamos de forma iterativa la normalización en cada caso
+# 1. Normalización de los puntos de las teselas LiDAR
 teselas_normalizadas <- lapply(
   names(algoritmos_mde),
   function(nombre) {
@@ -482,14 +758,14 @@ errores_tin_n <- las_check(teselas_n, print = TRUE)
 
 # 2.2. Especificamos los algoritmos a emplear, así como sus atributos
 algoritmos_mds <- list(
-  # p2r = p2r(
-  #   subcircle = 0.2, 
-  #   na.fill = tin()
-  # ),
-  # tin = dsmtin(
-  #   max_edge = 8, 
-  #   highest = FALSE
-  # ),
+  p2r = p2r(
+    subcircle = 0.2, 
+    na.fill = tin()
+  ),
+  tin = dsmtin(
+    max_edge = 8, 
+    highest = FALSE
+  ),
   pitfree = pitfree(                     # pitfree es extremadamente intensivo
     thresholds = c(0, 2, 5, 10, 15), 
     max_edge = c(0, 1.5), 
@@ -515,10 +791,10 @@ for(nombre in names(algoritmos_mds)) {
   mds <- terra::rast(paste0("data/mds/mds_", nombre, ".tif"))
   plot(mds)
 
-  # Recorte a la extensión del AOI
+  # Recorte a la extensión del aoi
   mds_rec <- mds %>% 
-    terra::crop(AOI) %>% 
-    terra::mask(AOI)
+    terra::crop(aoi) %>% 
+    terra::mask(aoi)
 
   plot(mds_rec)
 
@@ -554,7 +830,7 @@ for(i in seq(3, 6, by = 1)) {
     )
   )
 
-  # Reestablecemos le conteo de copas
+  # Reestablecemos el conteo de copas
   itd$treeID <- 1:nrow(itd)
 
   # Guardado de la capa
@@ -567,7 +843,7 @@ for(i in seq(3, 6, by = 1)) {
 
   # Limpiamos memoria
   rm(itd)
-  gc()
+  gc(full = TRUE)
 }
 
 # 2. Segmentación individual de árboles
@@ -594,7 +870,7 @@ algoritmos_its <- list(
   )
 )
 
-# 2.2. Cálculo iterativo
+# 2.3. Cálculo iterativo
 for(nombre in names(algoritmos_its)) {
   # Cálculo del ITS
   its <- segment_trees(
@@ -613,8 +889,8 @@ for(nombre in names(algoritmos_its)) {
     geom = "convex"
   )
 
-  # Recorte a la extensión del AOI
-  crown_rec <- sf::st_crop(crown, AOI)
+  # Recorte a la extensión del aoi
+  crown_rec <- sf::st_crop(crown, aoi)
 
   # Guardado de las capas
   sf::st_write(
@@ -656,10 +932,10 @@ for(metrica in names(metricas)) {
     res = 2
   )
 
-  # Recortar a la extensión del AOI
+  # Recortar a la extensión del aoi
   md_rec <- md %>% 
-    terra::crop(AOI) %>% 
-    terra::mask(AOI)
+    terra::crop(aoi) %>% 
+    terra::mask(aoi)
 
   # Guardado de la métrica del dosel
   terra::writeRaster(
@@ -672,6 +948,14 @@ for(metrica in names(metricas)) {
   gc(full = TRUE)
   terra::tmpFiles(remove = TRUE)
 }
+
+# 3. Obtener VCI
+dispersion <- rast("data/md/dispersion.tif")
+writeRaster(
+  dispersion$VCI,
+  here("data/md/vci.tif"),
+  overwrite = TRUE
+)
 ```
 
 ### Mapa de vegetación
@@ -684,7 +968,7 @@ La capa de vegetación fue obtenida de nuevo desde el portal de descargas de la 
 #| warning: false
 #| error: false
 
-# 3. Vegetación del AOI
+# 3. Vegetación del aoi
 # 3.1. Importación del mapa de vegetación
 vegetacion <- here::here("data/vegetacion/VEG10.shp") %>% # Carga de la capa como un objeto `sf`
     sf::st_read(quiet = TRUE)
@@ -695,10 +979,10 @@ if(is.na(st_crs(vegetacion))) { # Si no tiene CRS asignado, se establece su CRS 
   sf::st_crs(vegetacion) <- "EPSG:25830" # Esto se comprobó empleando QGIS
 }
 
-# 3.3. Recorte con nuestro AOI
-if(sf::st_crs(vegetacion) == sf::st_crs(AOI)) {
-  message("Los CRSs coinciden. Recortando la capa de vegetación a la extensión del AOI")
-  vegetacion <- sf::st_intersection(vegetacion, sf::st_geometry(AOI))
+# 3.3. Recorte con nuestro aoi
+if(sf::st_crs(vegetacion) == sf::st_crs(aoi)) {
+  message("Los CRSs coinciden. Recortando la capa de vegetación a la extensión del aoi")
+  vegetacion <- sf::st_intersection(vegetacion, sf::st_geometry(aoi))
 }
 
 # 3.4. Comprobación visual
@@ -758,21 +1042,21 @@ En este caso, tendremos en cuenta los datos de presencia aportados por plataform
 #| error: false
 
 # 4. Descarga de datos de presencia de especies a partir de GBIF
-# 4.1. Transformar el bounding box de nuestro AOI al formato WKT (Well Known Text) para una búsqueda más precisa
-AOI_wkt <- st_as_sfc(st_bbox(AOI_4326)) %>% 
+# 4.1. Transformar el bounding box de nuestro aoi al formato WKT (Well Known Text) para una búsqueda más precisa
+aoi_wkt <- st_as_sfc(st_bbox(aoi_4326)) %>% 
   st_as_text()
 
-# 4.2. Consulta de datos de presencia para todas las especies presentes en el AOI
+# 4.2. Consulta de datos de presencia para todas las especies presentes en el aoi
 # 4.2.1. Lanzamos la consulta a los servidores de GBIF
 consulta <- occ_download(
-  pred_within(AOI_wkt),
-  pred("year", 2022), # Registros del año 2022
-  pred("hasCoordinate", TRUE),           # Solo con coordenadas
-  pred("hasGeospatialIssue", FALSE),     # Sin problemas espaciales
+  pred_within(aoi_wkt),
+  pred_lte("year", 2022), # Todos los registros historicos hassta el año 2022 (inclusive)
+  pred("hasCoordinate", TRUE), # Solo con coordenadas
+  pred("hasGeospatialIssue", FALSE), # Sin problemas espaciales
   format = "SIMPLE_CSV"
 )
 
-# 4.2.2. Pausamos el script hasta que la descarga este lista
+# 4.2.2. Pausamos el script hasta que la descaraga este lista
 occ_download_wait(consulta)
 
 # 4.2.3. Descarga de la consulta en el directorio especificado
@@ -792,10 +1076,10 @@ presencia <- st_as_sf(
   crs = 4326
 )
 
-# 4.4. Recortar los datos de presencia a la extensión del AOI
-if(sf::st_crs(presencia) == sf::st_crs(AOI_4326)) {
-  message("Los CRSs coinciden. Recortando la capa de presencia a la extensión del AOI")
-  presencia <- sf::st_intersection(presencia, sf::st_geometry(AOI_4326))
+# 4.4. Recortar los datos de presencia a la extensión del aoi
+if(sf::st_crs(presencia) == sf::st_crs(aoi_4326)) {
+  message("Los CRSs coinciden. Recortando la capa de presencia a la extensión del aoi")
+  presencia <- sf::st_intersection(presencia, sf::st_geometry(aoi_4326))
 }
 
 # 4.5. Repreoyección al EPSG:25830 (CRS de la capa de vegetación)
@@ -985,6 +1269,22 @@ st_write(
   quiet = TRUE,
   delete_dsn = TRUE
 )
+
+# 5.1.7. Rasterización
+# 5.1.7.1. Cálculo del ráster
+alpha_veg_rast <- rasterize(
+  x = vect(alpha_veg),
+  y = radiacion,
+  field = "q2",
+  fun = mean
+)
+
+# 5.1.7.2. Guardado del ráster
+writeRaster(
+  alpha_veg_rast,
+  "data/gbif/alpha_veg_rast.tif",
+  overwrite = TRUE
+)
 ```
 
 #### Beta diversidad
@@ -1064,10 +1364,296 @@ st_write(
 
 Emplear paquete `vtree` para la representación de las zonas homogéneas generadas.
 
+```{r}
+#| label: analisis-multicriterio
+
+# 1. Función auxiliar para calcular pesos y CR (Saaty, 1980)
+calcular_stats_ahp <- function(matriz, ri_valor) {
+  n <- nrow(matriz)
+  # Rellenar inversos
+  for(i in 1:n) { for(j in 1:n) { if(i > j) matriz[i,j] <- 1 / matriz[j,i] } }
+  # Pesos
+  pesos <- rowMeans(sweep(matriz, 2, colSums(matriz), "/"))
+  # Ratio Consistencia
+  max_eigen <- Re(eigen(matriz)$values[1])
+  ci <- (max_eigen - n) / (n - 1)
+  cr <- if(ri_valor == 0) 0 else ci / ri_valor
+  return(list(pesos = pesos, cr = cr, matriz = matriz))
+}
+
+# 2. Comparación de grupos (dimensiones)
+grupos <- c("Ecologico", "Topografico", "Gestion")
+m_grupos <- matrix(1, 3, 3, dimnames = list(grupos, grupos))
+
+m_grupos["Ecologico", "Topografico"] <- 3 
+m_grupos["Ecologico", "Gestion"] <- 7 
+m_grupos["Topografico", "Gestion"] <- 4 
+
+res_grupos <- calcular_stats_ahp(m_grupos, 0.58)
+
+# 3. Comparación dentro de cada grupo
+# 3.1. Grupo A: Ecológico (Nombres ajustados al Raster)
+vars_A <- c("frp", "dnbr", "complejidad", "biodiversidad")
+m_A <- matrix(1, 4, 4, dimnames = list(vars_A, vars_A))
+m_A["frp", "dnbr"]          <- 2   
+m_A["frp", "complejidad"]   <- 5
+m_A["frp", "biodiversidad"] <- 4
+m_A["dnbr", "complejidad"]  <- 3
+m_A["dnbr", "biodiversidad"] <- 2
+m_A["complejidad", "biodiversidad"] <- 1/2
+res_A <- calcular_stats_ahp(m_A, 0.90)
+
+# 3.2. Grupo B: Topográfico (Nombres ajustados al Raster)
+vars_B <- c("pendiente", "twi")
+m_B <- matrix(1, 2, 2, dimnames = list(vars_B, vars_B))
+m_B["pendiente", "twi"] <- 7 
+res_B <- calcular_stats_ahp(m_B, 0.00) 
+
+# 3.3. Grupo C: Gestión/Abiótico (Nombres ajustados al Raster)
+vars_C <- c("vias", "radiacion")
+m_C <- matrix(1, 2, 2, dimnames = list(vars_C, vars_C))
+m_C["vias", "radiacion"] <- 3 
+res_C <- calcular_stats_ahp(m_C, 0.00)
+
+# 4. Cálculo de pesos globales (Sincronizados con aptitudes_stack)
+pesos_finales <- c(
+  res_A$pesos * res_grupos$pesos["Ecologico"],
+  res_B$pesos * res_grupos$pesos["Topografico"],
+  res_C$pesos * res_grupos$pesos["Gestion"]
+)
+
+# 5. Resultados y validación 
+# El orden no importa aquí porque sum() multiplicará por nombres coincidentes
+print(round(sort(pesos_finales, decreasing = TRUE), 4))
+
+if(all(c(res_grupos$cr, res_A$cr) < 0.1)) {
+  cat("\nESTADO: Modelo CONSISTENTE científicamente.\n")
+} else {
+  cat("\nESTADO: Revisar juicios (CR > 0.1).\n")
+}
+```
+
+```{r}
+#| label: carga-variables
+
+# 1. Listamos las rutas a los archivos
+rutas <- list(
+  radiacion = "data/radiacion/radiacion.tif",
+  pendiente = "data/mde/slope_idw_pct.tif",
+  twi = "data/mde/twi_idw.tif",
+  frp = "data/incendios/frp.tif",
+  dnbr = "data/incendios/dnbr.tif",
+  biodiversidad = "data/gbif/alpha_veg_rast.tif",
+  complejidad = "data/md/vci.tif",
+  vias = "data/comunicaciones/carreteras_distancia.tif"
+)
+
+# 2. Carga de la capa que usaremos como plantilla y AOI
+plantilla <- rast(rutas[["radiacion"]])
+aoi <- st_read("data/incendios/AOI.shp")
+
+# 3. Bucle de procesamiento
+lista_capas <- list() # Lista vacía donde guaradar las capas 
+
+for (i in seq_along(rutas)) {
+  nombre <- names(rutas)[i]
+  ruta <- rutas[[i]]
+  
+  # 3.1. Carga
+  r_temp <- rast(ruta)
+  
+  # 3.2. Reproyección (solo si es diferente a EPSG:25830)
+  if (crs(r_temp, proj = TRUE) != crs(plantilla, proj = TRUE)) {
+    r_temp <- project(r_temp, "EPSG:25830")
+  }
+  
+  # 3.3. Recorte inicial al AOI (para aligerar el remuestreo)
+  r_temp <- crop(r_temp, aoi)
+  
+  # 3.4. Remuestreo y alineación (usando la resolución y extensión de radiación)
+  # Usamos 'bilinear' para variables continuas y 'near' para cualitativas si las hubiera
+  r_temp <- resample(r_temp, plantilla, method = "bilinear")
+
+  # Conversión de NAs a 0
+  r_temp[is.na(r_temp)] <- 0
+  
+  # 3.5. Máscara final con el polígono del AOI
+  r_temp <- mask(r_temp, aoi)
+  
+  # Guardar en la lista
+  lista_capas[[nombre]] <- r_temp
+}
+
+# 4. Limpieza de nombres y comprobación visual
+capas <- rast(lista_capas)
+print(capas)
+plot(capas[[1:4]], main = "Control de Calidad de Capas Procesadas")
+```
+
+```{r}
+#| label: matrices-clasificacion
+
+# 1. Severidad (dNBR): Basado en umbrales USGS
+# <100: Muy bajo, 100-270: Bajo, 270-440: Medio, 440-660: Alto, >660: Muy alto
+m_dnbr <- matrix(
+  c(
+    -Inf, -0.500, 1, # Severidad alta
+    -0.500, -0.250, 2, # Severidad moderada
+    -0.250, -0.100, 3, # Severidad baja
+    -0.100, 0.100, 4, # No quemado
+    0.100, 0.270, 5, # Bajo rebrote posterior al fuego
+    0.270, 0.66, 6, # Alto rebrote posterior al fuego
+    0.66, Inf, 7 # Muy alto rebrote posterior al fuego
+  ),
+  ncol = 3, byrow = TRUE
+)
+
+# 2. Intensidad (FRP): Basado en umbrales de energía térmica (MW)
+m_frp <- matrix(c(
+  0,   10,  0.1,
+  10,  40,  0.4,
+  40,  80,  0.7,
+  80,  Inf, 1.0
+), ncol = 3, byrow = TRUE)
+
+# 3. Pendiente (%): Basado en erosión y mecanización
+m_slope <- matrix(c(
+  0,   15,  0.2, # Baja erosión
+  15,  30,  0.5, # Erosión moderada
+  30,  45,  0.8, # Riesgo alto
+  45,  Inf, 1.0  # Crítico (fajinas necesarias)
+), ncol = 3, byrow = TRUE)
+
+# 4. Biodiversidad (Índice de Simpson/Alpha): Inversa
+# A menor biodiversidad, mayor prioridad de restauración activa
+m_bio <- matrix(c(
+  0,    0.2, 1.0, # Prioridad máxima (pobreza biótica)
+  0.2,  0.5, 0.7,
+  0.5,  0.8, 0.4,
+  0.8,  1.0, 0.1  # Prioridad mínima (buena resiliencia)
+), ncol = 3, byrow = TRUE)
+
+# 5. Complejidad Vertical (VCI): Inversa
+# Zonas con estructura vertical simplificada tras fuego necesitan más ayuda
+m_vci <- matrix(c(
+  0,     0.05,  0.2,  # Estructura muy pobre (pastizal/suelo desnudo): Prioridad baja
+  0.05,  0.15,  0.5,  # Estructura joven/intermedia (frecuente en tu zona)
+  0.15,  0.30,  0.8,  # Estructura compleja (bosque maduro para este sitio)
+  0.30,  Inf,   1.0   # Máxima complejidad detectada: Prioridad crítica
+), ncol = 3, byrow = TRUE)
+```
+
+```{r}
+#| label: normalizacion
+
+# 1. Creamos la función de normalización
+normalizar <- function(
+  capa, # Capa ráster a procesar
+  tipo = "l", # Tipo de variable: 'c' para continuas y 'd' para cualitativas (discretas)
+  inversa = FALSE, # TRUE: Valores más altos de la variable son menos idóneos para la restauración
+  tabla = NULL # En caso de que el tipo de variable sea cualitativa, es necesario aportar una matriz de clasificación
+) {
+  if (tipo == "lineal") { # Encaso de que sea una variable contínua:
+
+    capa <- capa %>% 
+      crop(aoi) %>% 
+      mask(aoi)
+    min <- global(capa, "min", na.rm = TRUE)$min # Obtener mínimo y máximo de las celdas del ráster
+    max <- global(capa, "max", na.rm = TRUE)$max
+    if (max == min) return(r * 0) # Evitar divisiones por cero
+    i_n <- (capa - min) / (max - min)
+    if (inversa) i_n <- 1 - i_n
+    return(i_n)
+  } else if (tipo == "clases") { # En caso de que sea una variable cualitativa:
+    if (is.null(tabla)) stop("Falta tabla")
+    matriz <- as.matrix(tabla) # Reclasificar en función de la matriz introducida
+    i_r <- classify(capa, matriz, include.lowest = TRUE)
+    return(i_r)
+  }
+}
+
+# 2. Creación de la pila de aptitudes
+aptitudes <- list()
+
+# 2.1. Variables por Clases
+aptitudes$dnbr          <- normalizar(capas[["dnbr"]], "clases", tabla = m_dnbr)
+aptitudes$frp           <- normalizar(capas[["frp"]], "clases", tabla = m_frp)
+aptitudes$pendiente     <- normalizar(capas[["pendiente"]], "clases", tabla = m_slope)
+aptitudes$biodiversidad <- normalizar(capas[["biodiversidad"]], "clases", tabla = m_bio)
+aptitudes$complejidad   <- normalizar(capas[["complejidad"]], "clases", tabla = m_vci)
+
+# 2.2. Variables Lineales (Radiación, TWI y Vías)
+aptitudes$radiacion     <- normalizar(capas[["radiacion"]], "lineal")
+aptitudes$twi           <- normalizar(capas[["twi"]], "lineal")
+aptitudes$vias          <- normalizar(capas[["vias"]], "lineal", inversa = TRUE) # Más lejos = menos prioridad técnica
+
+# 3. Convertir a SpatRaster y visualizar
+aptitudes_stack <- rast(aptitudes)
+plot(aptitudes_stack, col = viridis(100))
+```
+
+```{r}
+#| label: preparacion-pesos-ahp
+
+# Extraemos los pesos finales que calculaste en el bloque AHP de tu .qmd
+# Asegúrate de que los nombres coincidan exactamente con los de tu 'aptitudes_stack'
+nombres_capas <- names(aptitudes_stack)
+pesos_ordenados <- pesos_finales[nombres_capas]
+
+# Verificación de consistencia (La suma debe ser 1)
+cat("Suma de pesos:", sum(pesos_ordenados), "\n")
+print(round(pesos_ordenados, 4))
+```
+
+```{r}
+#| label: generacion-mapa-prioridad
+
+# 1. Combinación Lineal Ponderada (WLC)
+# Multiplicamos cada capa por su peso y sumamos
+mapa_prioridad <- sum(aptitudes_stack * pesos_ordenados, na.rm = TRUE)
+
+# 2. Enmascarar de nuevo para asegurar que el límite del AOI sea perfecto
+mapa_prioridad <- mask(mapa_prioridad, aoi)
+names(mapa_prioridad) <- "Prioridad_Restauracion"
+
+# 3. Clasificación en niveles de gestión técnica
+# Basado en criterios de urgencia de intervención post-incendio
+m_clases_final <- matrix(c(
+  0,    0.3,  1,  # Prioridad Baja: Seguimiento (Regeneración pasiva)
+  0.3,  0.6,  2,  # Prioridad Media: Asistencia (Refuerzo puntual)
+  0.6,  1.0,  3   # Prioridad Alta: Intervención Activa (Saca de madera, fajinas, siembra)
+), ncol = 3, byrow = TRUE)
+
+mapa_zonificacion <- classify(mapa_prioridad, m_clases_final, include.lowest = TRUE)
+levels(mapa_zonificacion) <- data.frame(id = 1:3, prioridad = c("Baja", "Media", "Alta"))
+```
+
+```{r}
+#| label: visualizacion-resultados
+#| fig-cap: "Mapa de Prioridad de Restauración Post-incendio"
+
+# Mapa Continuo con Tidyterra
+ggplot() +
+  geom_spatraster(data = mapa_prioridad) +
+  scale_fill_viridis_c(option = "magma", name = "Índice de\nPrioridad") +
+  geom_sf(data = aoi, fill = NA, color = "white", size = 1) +
+  labs(title = "Priorización de Actuaciones de Restauración",
+       subtitle = "Modelo Multicriterio (AHP) - Basado en severidad e intensidad") +
+  theme_minimal()
+
+# Exportación de los productos finales
+writeRaster(mapa_prioridad, "outputs/Mapa_Prioridad_Continuo.tif", overwrite = TRUE)
+writeRaster(mapa_zonificacion, "outputs/Zonificacion_Restauracion.tif", overwrite = TRUE)
+```
+
 # Resultados
 
 # Discusión
 
 # Bibliografía
+
+El mapa de vegetación cedido por
+
+Descarga del
 
 Tener en cuenta la presencia de pinus halepensis. Una actaución en las áreas incendiadas con predominancia de esta especie puede ser contraproducente [@cabezas]. Siempre es necesario tener en cuenta la propia resiliencia del ecosistema, y como este es capaz de mantener su ciclo de sucesión ecológica @j

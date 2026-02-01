@@ -4,6 +4,8 @@ script/images/
 docs/
 script/.vdoc*
 script/entrega_files/
+script/proyectoSIG2.qmd
+script/entrega.qmd
 # Carpetas/archivos a no excluir
 !data/gbif/0067883-251120083545085.zip
 !data/lidar/lidar2/lidar2.jnlp
